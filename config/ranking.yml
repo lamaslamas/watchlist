@@ -60,13 +60,19 @@ suggestions:
   recent_pages: 2             # pagine da 20 risultati per ricerca (una per coppia di generi e tipo)
   recent_slots: 20            # posti riservati alle novità tra i suggeriti (sennò vincono sempre i classici)
   recent_top_genres: 3        # i generi con più peso (almeno 10 titoli votati)
+  # Generi che guardi spesso ma che il profilo penalizza (li voti sotto la tua media): ricerca dedicata + posti riservati
+  extra_genres: ["Horror"]
+  extra_genre_slots: 12       # per ciascun genere
+  extra_min_vote_average: 6.6
+  extra_min_votes: 1500
+  extra_pages: 3
   # Più seed indipendenti (titoli votati o registi) portano allo stesso titolo = segnale più forte
   support_bonus: 4            # punti per ogni seed in più oltre il primo
   support_bonus_max: 12
   similar_only_penalty: 4     # il solo "simili" di TMDB è la fonte più debole
   top_directors: 10          # altre opere dei registi con peso più alto
   # Per ogni seed: raccomandazioni e "simili" TMDB
-  sources: [recommendations, similar, top_director_filmography, recent_discover]
+  sources: [recommendations, similar, top_director_filmography, recent_discover, extra_genres]
 
 # Importazione e matching
 matching:

@@ -62,6 +62,17 @@ if (S.sources.includes('recent_discover')) {
     for (const r of res?.results ?? []) add(media, r, { type: 'discover', seed: combo.map(([id]) => gnames.get(id)).join(' e '), my: 0, va: r.vote_average });
   });
 }
+if (S.sources.includes('extra_genres')) {
+  const gn = new Map(); for (const r of rated) for (const g of r.d.genres) gn.set(g.name, g.id);
+  for (const name of S.extra_genres ?? []) {
+    const id = gn.get(name); if (!id) continue;
+    const n = profile.table.genres.get(id)?.n ?? 0;
+    for (let page = 1; page <= S.extra_pages; page++) jobs.push(async () => {
+      const res = await tmdb('/discover/movie', { language: cfg.tmdb.language, page, sort_by: 'vote_average.desc', with_genres: id, 'vote_average.gte': S.extra_min_vote_average, 'vote_count.gte': S.extra_min_votes });
+      for (const r of res?.results ?? []) add('movie', r, { type: 'discover', seed: name, my: 0, va: r.vote_average, extra: true, n });
+    });
+  }
+}
 await pool(jobs, 6, j => j());
 
 const list = [...cands.values()];

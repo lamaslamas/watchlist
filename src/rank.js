@@ -41,7 +41,9 @@ for (const c of cands) {
   const ex = explain(it, res0, profile);
   // Perché è stato suggerito: il seed votato più alto che lo ha portato qui
   const via = [...c.via].sort((a, b) => b.my - a.my)[0];
-  const viaText = via.type === 'discover'
+  const viaText = via.extra
+    ? `tra i titoli ${via.seed.toLowerCase()} più apprezzati (${via.va.toFixed(1).replace('.', ',')}): un genere che guardi spesso (${via.n} titoli votati)`
+    : via.type === 'discover'
     ? `novità ben accolta (${via.va.toFixed(1).replace('.', ',')}) nei generi che preferisci: ${via.seed.toLowerCase()}`
     : via.type === 'director'
     ? `altro film di ${via.seed}, di cui hai amato «${via.bestTitle}» (${stars(via.my)})`
@@ -60,15 +62,18 @@ const diverse = scored.filter(x => {
 const sinceYear = new Date().getFullYear() - cfg.suggestions.recent_years;
 const isRecent = x => x.sources.includes('discover') && x.year >= sinceYear;
 const MAX = cfg.suggestions.max_items, slots = Math.min(cfg.suggestions.recent_slots ?? 0, MAX);
-const recent = diverse.filter(isRecent).slice(0, slots);
-const rest = diverse.filter(x => !recent.includes(x)).slice(0, MAX - recent.length);
-const suggestionsOut = [...recent, ...rest].sort((a, b) => b.score - a.score);
+const reserved = new Set(diverse.filter(isRecent).slice(0, slots));
+// Posti riservati ai generi che guardi spesso ma che il profilo penalizza (es. horror): sennò non compaiono quasi mai
+for (const name of cfg.suggestions.extra_genres ?? [])
+  for (const x of diverse.filter(x => cache[x.key]?.data.genres?.some(g => g.name === name)).slice(0, cfg.suggestions.extra_genre_slots ?? 0)) reserved.add(x);
+const rest = diverse.filter(x => !reserved.has(x)).slice(0, Math.max(0, MAX - reserved.size));
+const suggestionsOut = [...reserved, ...rest].sort((a, b) => b.score - a.score);
 // Le fasce dei suggeriti sono percentili dei suggeriti stessi: con quelle della watchlist erano tutti "Imperdibile"
 const sgCuts = bandCutoffs(suggestionsOut.map(x => x.score), cfg);
 for (const x of scored) x.band = bandOf(x.score, sgCuts);
 // Per l'addon i suggeriti sono separati per tipo (altrimenti le serie, con punteggi più bassi, non comparirebbero)
 const suggestionsAddon = {
-  movie: diverse.filter(x => x.media === 'movie' && (suggestionsOut.includes(x) || !isRecent(x))).slice(0, cfg.addon.suggestions_movie),
+  movie: diverse.filter(x => x.media === 'movie' && (suggestionsOut.includes(x) || !(isRecent(x) || x.sources.includes('discover')))).slice(0, cfg.addon.suggestions_movie),
   tv: diverse.filter(x => x.media === 'tv').slice(0, cfg.addon.suggestions_tv),
 };
 
