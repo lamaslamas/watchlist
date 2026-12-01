@@ -19,7 +19,7 @@ let seen = store.get('wl-seen', {}); // { key: { my (0-10), at (ISO), synced } }
 let added = store.get('wl-added', {}); // { key: ISO } — suggeriti aggiunti alla watchlist Trakt da qui (la build notturna li conferma)
 let togetherOv = store.get('wl-together', {}); // { key: true|false } — "da vedere insieme" cambiati da qui, in attesa della build
 let togetherBase = new Set(); // lista Trakt "insieme": dalla build, poi dal vivo se hai fatto l'accesso
-const F = { occ: new Set(), media: '', prov: '', dur: '', sort: 'rank', bands: new Set(), genre: '', decade: '', yfrom: '', yto: '', country: '', dir: '', actor: '', q: '' };
+const F = { occ: new Set(), media: '', dur: '', sort: 'rank', bands: new Set(), genre: '', decade: '', yfrom: '', yto: '', country: '', dir: '', actor: '', q: '' };
 let view = []; // elenco attualmente mostrato (dopo filtri e ordinamento)
 
 // ---- Tema ----
@@ -30,7 +30,6 @@ $('#theme').onclick = () => setTheme(root.dataset.theme === 'dark' ? 'light' : '
 
 // ---- Accesso ai dati di un elemento ----
 const names = l => (l ?? []).map(x => x.name);
-const provNames = it => [...new Set([...it.providers.flatrate, ...it.providers.free, ...it.providers.ads].map(p => p[0]))];
 const fmtRuntime = it => it.media === 'tv'
   ? [it.seasons ? `${it.seasons} stagion${it.seasons === 1 ? 'e' : 'i'}` : '', it.runtime ? `${it.runtime} min a ep.` : ''].filter(Boolean).join(' · ')
   : it.runtime ? `${it.runtime} min` : '';
@@ -53,7 +52,6 @@ const OCC = {
 function matches(x) {
   const it = x.it, d = it.d;
   if (F.media && it.media !== F.media) return false;
-  if (F.prov && !provNames(it).includes(F.prov)) return false;
   if (F.dur && !(it.media === 'movie' && it.runtime && it.runtime < +F.dur)) return false; // la durata vale solo per i film
   for (const o of F.occ) if (!OCC[o](it)) return false;
   if (F.bands.size && !F.bands.has(x.band)) return false;
@@ -77,7 +75,7 @@ const sorters = {
   runtime: (a, b) => (a.it.runtime || 1e9) - (b.it.runtime || 1e9), vote: (a, b) => (b.it.d.vote_average || 0) - (a.it.d.vote_average || 0),
 };
 const panelFilters = () => F.bands.size + ['genre', 'decade', 'yfrom', 'yto', 'country', 'dir', 'actor'].filter(k => F[k]).length + (F.sort !== 'rank' ? 1 : 0);
-const anyFilter = () => panelFilters() + (F.prov ? 1 : 0) + (F.dur ? 1 : 0) + (F.media ? 1 : 0) + (F.q ? 1 : 0) + F.occ.size;
+const anyFilter = () => panelFilters() + (F.dur ? 1 : 0) + (F.media ? 1 : 0) + (F.q ? 1 : 0) + F.occ.size;
 
 // ---- Griglia ----
 function card(x, i) {
@@ -110,13 +108,12 @@ const fillSelect = (el, first, values, keep) => { el.innerHTML = `<option value=
 function buildFacets() {
   const L = list();
   const count = fn => { const m = new Map(); L.forEach(x => new Set(fn(x.it)).forEach(v => m.set(v, (m.get(v) || 0) + 1))); return [...m].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(b[0], 'it')); };
-  fillSelect($('#f-prov'), 'Ovunque in Italia', count(provNames).map(([n, c]) => [n, `${n} (${c})`]), F.prov);
   fillSelect($('#f-genre'), 'Tutti i generi', count(i => names(i.d.genres)).map(([n, c]) => [n, `${n} (${c})`]), F.genre);
   fillSelect($('#f-country'), 'Tutti i paesi', count(i => i.d.countries.map(countryName)).map(([n, c]) => [n, `${n} (${c})`]), F.country);
   fillSelect($('#f-decade'), 'Tutti i decenni', count(i => (i.d.year ? [Math.floor(i.d.year / 10) * 10] : [])).sort((a, b) => b[0] - a[0]).map(([d, c]) => [d, `Anni ${d} (${c})`]), F.decade);
   $('#dl-dir').innerHTML = count(i => names(i.d.directors)).map(([n]) => `<option value="${esc(n)}">`).join('');
   $('#dl-actor').innerHTML = count(i => names(i.d.cast)).map(([n]) => `<option value="${esc(n)}">`).join('');
-  F.prov = $('#f-prov').value; F.genre = $('#f-genre').value; F.country = $('#f-country').value; F.decade = $('#f-decade').value;
+  F.genre = $('#f-genre').value; F.country = $('#f-country').value; F.decade = $('#f-decade').value;
   $('#g-band').innerHTML = DATA.bands.map((b, i) => `<button class="pill" data-band="${i}" aria-pressed="${F.bands.has(i)}">${esc(b.name)}</button>`).join('');
 }
 function syncControls() {
@@ -126,10 +123,10 @@ function syncControls() {
   document.querySelectorAll('#g-sort .pill').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.sort === F.sort)));
   document.querySelectorAll('#g-band .pill').forEach(b => b.setAttribute('aria-pressed', String(F.bands.has(+b.dataset.band))));
 }
-function resetFilters() { F.occ.clear(); Object.assign(F, { media: '', prov: '', dur: '', sort: 'rank', genre: '', decade: '', yfrom: '', yto: '', country: '', dir: '', actor: '', q: '' }); F.bands.clear(); buildFacets(); syncControls(); render(); }
+function resetFilters() { F.occ.clear(); Object.assign(F, { media: '', dur: '', sort: 'rank', genre: '', decade: '', yfrom: '', yto: '', country: '', dir: '', actor: '', q: '' }); F.bands.clear(); buildFacets(); syncControls(); render(); }
 const bind = (sel, key) => $(sel).addEventListener('input', e => { F[key] = e.target.value.trim(); render(); });
 let qTimer; $('#q').addEventListener('input', e => { clearTimeout(qTimer); qTimer = setTimeout(() => { F.q = e.target.value.trim(); render(); }, 120); });
-for (const [s, k] of [['#f-prov', 'prov'], ['#f-dur', 'dur'], ['#f-genre', 'genre'], ['#f-decade', 'decade'], ['#f-yfrom', 'yfrom'], ['#f-yto', 'yto'], ['#f-country', 'country'], ['#f-dir', 'dir'], ['#f-actor', 'actor']]) bind(s, k);
+for (const [s, k] of [['#f-dur', 'dur'], ['#f-genre', 'genre'], ['#f-decade', 'decade'], ['#f-yfrom', 'yfrom'], ['#f-yto', 'yto'], ['#f-country', 'country'], ['#f-dir', 'dir'], ['#f-actor', 'actor']]) bind(s, k);
 $('.seg').onclick = e => { const b = e.target.closest('button'); if (!b) return; F.media = b.dataset.media; syncControls(); render(); };
 $('#g-sort').onclick = e => { const b = e.target.closest('button'); if (!b) return; F.sort = b.dataset.sort; syncControls(); render(); };
 $('#g-band').onclick = e => { const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.band; F.bands.has(i) ? F.bands.delete(i) : F.bands.add(i); syncControls(); render(); };

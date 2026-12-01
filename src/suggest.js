@@ -42,7 +42,7 @@ if (S.sources.includes('top_director_filmography')) {
   console.log('Registi con peso più alto:', top.map(([id, e]) => `${names.get(id)} (${e.w.toFixed(2)}, ${e.n})`).join(', '));
   for (const [id, e] of top) jobs.push(async () => {
     const res = await tmdb(`/person/${id}/movie_credits`, { language: cfg.tmdb.language });
-    for (const r of (res?.crew ?? []).filter(c => c.job === 'Director'))
+    for (const r of (res?.crew ?? []).filter(c => c.job === 'Director' && (c.vote_average ?? 0) >= S.director_min_vote_average))
       add('movie', r, { type: 'director', seed: names.get(id), my: e.best.my, bestTitle: e.best.t });
   });
 }

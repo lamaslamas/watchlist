@@ -49,6 +49,14 @@ suggestions:
   min_vote_count: 1000       # scarta i film con meno voti TMDB
   min_vote_count_tv: 300     # soglia separata per le serie (su TMDB hanno meno voti)
   max_items: 100
+  # Qualità minima per i film "altro film del regista" (voto medio TMDB): scarta i titoli minori di registi che ami
+  director_min_vote_average: 6.8
+  # Al massimo N suggeriti per regista (sennò la lista diventa la filmografia di tre registi)
+  max_per_director: 3
+  # Più seed indipendenti (titoli votati o registi) portano allo stesso titolo = segnale più forte
+  support_bonus: 4            # punti per ogni seed in più oltre il primo
+  support_bonus_max: 12
+  similar_only_penalty: 4     # il solo "simili" di TMDB è la fonte più debole
   top_directors: 10          # altre opere dei registi con peso più alto
   # Per ogni seed: raccomandazioni e "simili" TMDB
   sources: [recommendations, similar, top_director_filmography]

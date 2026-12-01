@@ -112,6 +112,11 @@ export function bandCutoffs(scores, cfg) {
     return { name: b.name, min: sorted[lastIdx] ?? 0 };
   });
 }
+/** Bonus/malus dei suggeriti: `support` = seed indipendenti che portano al titolo, `similarOnly` = c'è solo la fonte "simili". */
+export function suggestionBonus(support, similarOnly, cfg) {
+  const S = cfg.suggestions;
+  return Math.min(S.support_bonus_max ?? 0, (S.support_bonus ?? 0) * Math.max(0, support - 1)) - (similarOnly ? (S.similar_only_penalty ?? 0) : 0);
+}
 export function bandOf(score, cutoffs) {
   for (let i = 0; i < cutoffs.length - 1; i++) if (score >= cutoffs[i].min) return i;
   return cutoffs.length - 1;
@@ -206,7 +211,10 @@ export function computeAll(data, seen = {}) {
   const wl = pool.map(it => ({ it, res: scorer(it) }));
   const cutoffs = bandCutoffs(wl.map(x => x.res.score), cfg);
   const wrap = ({ it, res }) => { const ex = explain(it, res, profile); return { it, score: res.score, T: res.T, Q: res.Q, band: bandOf(res.score, cutoffs), why: ex.text }; };
-  const sg = data.suggestions.filter(it => !seen[it.key]).map(it => ({ it, res: scorer(it) }));
+  // Suggeriti: punteggio + bonus di convergenza; le fasce sono percentili dei suggeriti stessi (non della watchlist)
+  const sg = data.suggestions.filter(it => !seen[it.key]).map(it => { const res = scorer(it); return { it, res: { ...res, score: Math.min(100, res.score + (it.bonus ?? 0)) } }; });
+  const sgCut = bandCutoffs(sg.map(x => x.res.score), cfg);
+  const wrapSg = ({ it, res }) => { const ex = explain(it, res, profile); return { it, score: res.score, T: res.T, Q: res.Q, band: bandOf(res.score, sgCut), why: ex.text }; };
   const byScore = (a, b) => b.score - a.score;
-  return { profile, cutoffs, watchlist: wl.map(wrap).sort(byScore), suggestions: sg.map(wrap).sort(byScore) };
+  return { profile, cutoffs, watchlist: wl.map(wrap).sort(byScore), suggestions: sg.map(wrapSg).sort(byScore) };
 }

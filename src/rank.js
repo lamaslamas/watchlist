@@ -1,7 +1,7 @@
 // Calcola profilo di gusto, punteggi, fasce e spiegazioni → data/state/ranking.json
 import { p, writeJson } from './lib/util.js';
 import { loadItems } from './lib/data.js';
-import { buildProfile, makeScorer, bandCutoffs, bandOf, explain, TYPES } from './ranking.js';
+import { buildProfile, makeScorer, bandCutoffs, bandOf, explain, suggestionBonus, TYPES } from './ranking.js';
 
 const { cfg, rated, watchlist, cache, seenKeys, titles } = loadItems();
 const profile = buildProfile(rated, cfg);
@@ -32,21 +32,36 @@ for (const c of cands) {
   const e = cache[c.key]; if (!e || seenKeys.has(c.key) || knownImdb.has(e.data.imdb_id)) continue;
   const it = { key: c.key, media: c.media, tmdb_id: c.tmdb_id, title: e.data.title, d: e.data };
   if ((e.data.vote_count ?? 0) < (c.media === 'tv' ? cfg.suggestions.min_vote_count_tv : cfg.suggestions.min_vote_count)) continue;
-  const res = scorer(it);
-  const ex = explain(it, res, profile);
+  const res0 = scorer(it);
+  const support = new Set(c.via.map(v => v.type === 'director' ? `dir:${v.seed}` : v.seed)).size;
+  const bonus = suggestionBonus(support, c.via.every(v => v.type === 'similar'), cfg);
+  // "Altro film del regista" non basta da solo: serve anche una buona accoglienza del pubblico
+  if (c.via.every(v => v.type === 'director') && (e.data.vote_average ?? 0) < cfg.suggestions.director_min_vote_average) continue;
+  const res = { ...res0, score: Math.min(100, res0.score + bonus) };
+  const ex = explain(it, res0, profile);
   // Perché è stato suggerito: il seed votato più alto che lo ha portato qui
   const via = [...c.via].sort((a, b) => b.my - a.my)[0];
   const viaText = via.type === 'director'
     ? `altro film di ${via.seed}, di cui hai amato «${via.bestTitle}» (${stars(via.my)})`
     : `consigliato da TMDB a chi ha amato «${via.seed}» (${stars(via.my)})`;
-  scored.push(out(it, res, { band: bandOf(res.score, cutoffs), why: ex.text, reasons: [viaText, ...ex.reasons], via: viaText, sources: [...new Set(c.via.map(v => v.type))] }));
+  scored.push(out(it, res, { bonus, director: e.data.directors?.[0]?.id ?? null, why: ex.text, reasons: [viaText, ...ex.reasons], via: viaText, sources: [...new Set(c.via.map(v => v.type))] }));
 }
 scored.sort((a, b) => b.score - a.score);
-const suggestionsOut = scored.slice(0, cfg.suggestions.max_items);
+// Al massimo N titoli per regista: la lista non deve diventare la filmografia di tre registi
+const perDir = new Map();
+const diverse = scored.filter(x => {
+  if (x.director == null) return true;
+  const n = perDir.get(x.director) ?? 0; perDir.set(x.director, n + 1);
+  return n < cfg.suggestions.max_per_director;
+});
+// Le fasce dei suggeriti sono percentili dei suggeriti stessi: con quelle della watchlist erano tutti "Imperdibile"
+const sgCuts = bandCutoffs(diverse.slice(0, cfg.suggestions.max_items).map(x => x.score), cfg);
+for (const x of diverse) x.band = bandOf(x.score, sgCuts);
+const suggestionsOut = diverse.slice(0, cfg.suggestions.max_items);
 // Per l'addon i suggeriti sono separati per tipo (altrimenti le serie, con punteggi più bassi, non comparirebbero)
 const suggestionsAddon = {
-  movie: scored.filter(x => x.media === 'movie').slice(0, cfg.addon.suggestions_movie),
-  tv: scored.filter(x => x.media === 'tv').slice(0, cfg.addon.suggestions_tv),
+  movie: diverse.filter(x => x.media === 'movie').slice(0, cfg.addon.suggestions_movie),
+  tv: diverse.filter(x => x.media === 'tv').slice(0, cfg.addon.suggestions_tv),
 };
 
 // Riassunto del profilo (per il sito e per controllarlo a occhio)

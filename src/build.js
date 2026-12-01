@@ -37,7 +37,7 @@ function itemOut(key, extra = {}) {
   };
 }
 const wl = watchlist.map(w => itemOut(w.key)).filter(Boolean);
-const sg = rk.suggestions.map(s => itemOut(s.key, { via: s.via })).filter(Boolean);
+const sg = rk.suggestions.map(s => itemOut(s.key, { via: s.via, bonus: s.bonus ?? 0 })).filter(Boolean);
 
 // Storico dei film (per l'export Letterboxd "dai nuovi visti in poi"): votati o guardati; data = visione (Trakt) o, se manca, voto
 const history = titles.filter(t => t.media === 'movie' && cache[t.key] && (t.my_rating != null || t.watched_at))
