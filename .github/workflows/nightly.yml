@@ -73,6 +73,14 @@ jobs:
           git add data/cache/tmdb.json
           if git diff --cached --quiet; then echo "Cache invariata"; else git commit -m "Aggiorna la cache TMDB" && git push; fi
 
+      # 5) Versione degli asset: sul telefono un index.html nuovo con un app.js vecchio in cache (10 minuti) restava bloccato su «Caricamento…»
+      - name: Versiona gli asset del sito
+        shell: bash
+        run: |
+          v=$(date +%s)
+          sed -i "s#src=\"app.js\"#src=\"app.js?v=$v\"#; s#href=\"style.css\"#href=\"style.css?v=$v\"#" docs/index.html
+          sed -i -E "s#(from '\./[a-z-]+\.js)'#\1?v=$v'#" docs/*.js
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: docs
