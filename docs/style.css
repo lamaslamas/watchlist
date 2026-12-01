@@ -195,3 +195,10 @@ footer a, .linkbtn { color: var(--accent); }
   .trakt-btn svg { display: block; } #trakt-label { display: none; }
   .trakt-btn .dot { position: absolute; top: 5px; right: 4px; width: 9px; height: 9px; box-shadow: 0 0 0 2px var(--bg); }
 }
+
+/* «Non mi interessa» sulla locandina dei suggeriti */
+.tile { position: relative; }
+.hide-btn { position: absolute; top: 8px; right: 8px; z-index: 2; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: rgba(0, 0, 0, .55); backdrop-filter: blur(4px); opacity: .85; transition: background .15s, opacity .15s; }
+.hide-btn svg { width: 16px; height: 16px; }
+.hide-btn:hover, .hide-btn:focus-visible { background: rgba(0, 0, 0, .85); opacity: 1; }
+@media (hover: hover) { .hide-btn { opacity: 0; } .tile:hover .hide-btn, .hide-btn:focus-visible { opacity: 1; } }

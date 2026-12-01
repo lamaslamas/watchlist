@@ -87,9 +87,11 @@ function card(x, i) {
   const img = it.poster
     ? `<img ${i < 8 ? '' : 'loading="lazy"'} decoding="async" alt="" src="${IMG}w342${it.poster}" srcset="${IMG}w185${it.poster} 185w, ${IMG}w342${it.poster} 342w, ${IMG}w500${it.poster} 500w" sizes="(min-width: 900px) 180px, 45vw">`
     : `<div class="noimg">${esc(it.title)}</div>`;
-  return `<button class="card" data-key="${esc(it.key)}" aria-label="${esc(it.title)}, ${esc(String(it.d.year))}, punteggio ${Math.round(x.score)}, ${esc(band.name)}">
+  const html = `<button class="card" data-key="${esc(it.key)}" aria-label="${esc(it.title)}, ${esc(String(it.d.year))}, punteggio ${Math.round(x.score)}, ${esc(band.name)}">
     <div class="poster">${img}<div class="chip"><b>${Math.round(x.score)}</b><span>${esc(band.short)}</span></div></div>
     <h3>${esc(it.title)}</h3><div class="meta">${esc(meta)}</div></button>`;
+  // Nei suggeriti: «Non mi interessa» direttamente sulla locandina (pulsante accanto, non dentro: un pulsante non può contenerne un altro)
+  return tab === 'sg' ? `<div class="tile">${html}<button class="hide-btn" data-hide="${esc(it.key)}" aria-label="Non mi interessa: ${esc(it.title)}" title="Non mi interessa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>` : html;
 }
 function render() {
   view = list().filter(matches).sort(sorters[F.sort]);
@@ -230,7 +232,10 @@ function closeDetail() { if (history.state?.d) history.back(); else hideDetail()
 function hideDetail() { closeSheet($('#detail')); current = null; }
 addEventListener('popstate', () => { if ($('#detail').classList.contains('open')) hideDetail(); });
 $('#close-detail').onclick = closeDetail;
-$('#grid').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) openDetail(c.dataset.key); });
+$('#grid').addEventListener('click', e => {
+  const h = e.target.closest('.hide-btn'); if (h) { const x = R.suggestions.find(v => v.it.key === h.dataset.hide); if (x) hideTitle(x.it); return; }
+  const c = e.target.closest('.card'); if (c) openDetail(c.dataset.key);
+});
 $('#detail').addEventListener('click', e => {
   const b = e.target.closest('.star button');
   if (b) { const v = +b.dataset.v; rating = rating === v ? 0 : v; paintStars(); }
@@ -272,10 +277,11 @@ async function addWatchlist(btn) {
   }
 }
 // «Non mi interessa»: sparisce subito dai suggeriti (in questo browser); se hai fatto l'accesso lo dice anche a Trakt, così vale su ogni dispositivo e la build notturna non lo ripropone
-function hideTitle() {
-  const it = current.it, title = it.title;
+function hideTitle(it = current.it) {
+  const title = it.title;
   hidden[it.key] = new Date().toISOString(); store.set('wl-hidden', hidden);
-  closeSheet($('#detail')); recompute(); buildFacets(); render();
+  if ($('#detail').classList.contains('open')) closeDetail();
+  recompute(); buildFacets(); render();
   toast(`«${title}» non ti verrà più suggerito`);
   if (T.isLoggedIn()) T.hide(it).catch(e => toast(`Nascosto solo in questo browser: ${errMsg(e)}`, 6500));
 }
