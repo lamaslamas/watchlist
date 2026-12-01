@@ -12,5 +12,7 @@ export function loadItems() {
   const rated = titles.filter(t => t.my_rating != null).map(mk).filter(Boolean);
   const watchlist = titles.filter(t => t.status === 'watchlist').map(mk).filter(Boolean);
   const seenKeys = new Set(titles.map(t => t.key)); // tutto ciò che conosco: da escludere dai suggeriti
+  // «Non mi interessa» dal sito (nascosti su Trakt, sezione "recommendations"): anche questi non si suggeriscono più
+  for (const k of readJson(p('data', 'state', 'trakt.json'), {}).hidden ?? []) seenKeys.add(k);
   return { cfg, titles, cache, rated, watchlist, seenKeys };
 }

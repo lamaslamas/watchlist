@@ -17,6 +17,7 @@ const store = {
 let DATA, R, tab = location.hash === '#suggeriti' ? 'sg' : 'wl';
 let seen = store.get('wl-seen', {}); // { key: { my (0-10), at (ISO), synced } } — visti segnati in questo browser (synced: già inviato a Trakt)
 let added = store.get('wl-added', {}); // { key: ISO } — suggeriti aggiunti alla watchlist Trakt da qui (la build notturna li conferma)
+let hidden = store.get('wl-hidden', {}); // { key: ISO } — suggeriti nascosti con «Non mi interessa» (anche su Trakt, se hai fatto l'accesso)
 let togetherOv = store.get('wl-together', {}); // { key: true|false } — "da vedere insieme" cambiati da qui, in attesa della build
 let togetherBase = new Set(); // lista Trakt "insieme": dalla build, poi dal vivo se hai fatto l'accesso
 const F = { occ: new Set(), media: '', dur: '', sort: 'rank', bands: new Set(), genre: '', decade: '', yfrom: '', yto: '', country: '', dir: '', actor: '', q: '' };
@@ -39,7 +40,8 @@ const list = () => (tab === 'wl' ? R.watchlist : R.suggestions);
 // I suggeriti aggiunti alla watchlist contano come watchlist (come farà la build notturna)
 function dataNow() {
   const add = DATA.suggestions.filter(i => added[i.key]);
-  return add.length ? { ...DATA, watchlist: [...DATA.watchlist, ...add], suggestions: DATA.suggestions.filter(i => !added[i.key]) } : DATA;
+  const sg = DATA.suggestions.filter(i => !added[i.key] && !hidden[i.key]);
+  return add.length || sg.length !== DATA.suggestions.length ? { ...DATA, watchlist: [...DATA.watchlist, ...add], suggestions: sg } : DATA;
 }
 function recompute() { R = computeAll(dataNow(), seen); }
 const isTogether = key => togetherOv[key] ?? togetherBase.has(key);
@@ -94,9 +96,11 @@ function render() {
   $('#grid').innerHTML = view.length ? view.map(card).join('')
     : `<div class="empty"><b>Nessun titolo con questi filtri</b>${F.occ.has('together') ? 'Per riempire «Scelti insieme» apri un titolo e premi «Da vedere insieme» (serve l\'accesso a Trakt).' : 'Prova ad allargare la ricerca o ad azzerare i filtri.'}</div>`;
   for (const img of document.querySelectorAll('.poster img')) { if (img.complete) img.classList.add('ok'); else img.onload = () => img.classList.add('ok'); }
-  const hidden = Object.keys(seen).length;
-  $('#summary').innerHTML = `${view.length} ${view.length === 1 ? 'titolo' : 'titoli'}${anyFilter() ? ` <button id="clear">Azzera filtri</button>` : ''}`;
-  $('#x-undo').hidden = !hidden;
+  const nSeen = Object.keys(seen).length;
+  const nh = tab === 'sg' ? DATA.suggestions.filter(i => hidden[i.key]).length : 0;
+  $('#summary').innerHTML = `${view.length} ${view.length === 1 ? 'titolo' : 'titoli'}${anyFilter() ? ` <button id="clear">Azzera filtri</button>` : ''}${nh ? ` <button id="restore-hidden">${nh} ${nh === 1 ? "nascosto" : "nascosti"}: ripristina</button>` : ''}`;
+  const rh = $('#restore-hidden'); if (rh) rh.onclick = restoreHidden;
+  $('#x-undo').hidden = !nSeen;
   const pn = panelFilters(); const badge = $('#fbadge'); badge.hidden = pn <= 0; badge.textContent = pn;
   $('#apply').textContent = `Mostra ${view.length} ${view.length === 1 ? 'titolo' : 'titoli'}`;
   $('#n-wl').textContent = R.watchlist.length; $('#n-sg').textContent = R.suggestions.length;
@@ -211,6 +215,7 @@ function openDetail(key, push = true) {
       <div class="sec"><h4>Link</h4><div class="links">${links.map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${n}</a>`).join('')}</div></div>
       <div class="act-row">
         ${isSug ? `<button class="btn" id="act-wl">Aggiungi alla watchlist</button>` : ''}
+        ${isSug ? `<button class="btn" id="act-hide">Non mi interessa</button>` : ''}
         <button class="btn" id="act-together" aria-pressed="${isTogether(it.key)}">${isTogether(it.key) ? 'Da vedere insieme ✓' : 'Da vedere insieme'}</button>
       </div>
       <div class="seen-box"><h4 class="lbl-h">Già visto?</h4>
@@ -232,6 +237,7 @@ $('#detail').addEventListener('click', e => {
   if (e.target.id === 'save-seen' && current && rating) saveSeen();
   if (e.target.id === 'act-wl' && current) addWatchlist(e.target);
   if (e.target.id === 'act-together' && current) toggleTogether(e.target);
+  if (e.target.id === 'act-hide' && current) hideTitle();
 });
 const errMsg = e => (e instanceof T.TraktError ? e.message : 'errore imprevisto nell\'invio a Trakt.');
 function needLogin(what) { toast(`Accedi a Trakt per ${what}`); fillAccount(); openSheet($('#account'), '#close-account'); }
@@ -265,6 +271,24 @@ async function addWatchlist(btn) {
     toast(e.code === 'limit' ? 'La watchlist Trakt è piena (500 titoli per gli account gratuiti): toglierne qualcuno da Trakt.' : `Non aggiunto: ${errMsg(e)}`, 6500);
   }
 }
+// «Non mi interessa»: sparisce subito dai suggeriti (in questo browser); se hai fatto l'accesso lo dice anche a Trakt, così vale su ogni dispositivo e la build notturna non lo ripropone
+function hideTitle() {
+  const it = current.it, title = it.title;
+  hidden[it.key] = new Date().toISOString(); store.set('wl-hidden', hidden);
+  closeSheet($('#detail')); recompute(); buildFacets(); render();
+  toast(`«${title}» non ti verrà più suggerito`);
+  if (T.isLoggedIn()) T.hide(it).catch(e => toast(`Nascosto solo in questo browser: ${errMsg(e)}`, 6500));
+}
+function restoreHidden() {
+  const keys = Object.keys(hidden), items = DATA.suggestions.filter(i => hidden[i.key]);
+  hidden = {}; store.set('wl-hidden', hidden); recompute(); buildFacets(); render();
+  toast(`${keys.length} ${keys.length === 1 ? 'titolo ripristinato' : 'titoli ripristinati'}`);
+  if (T.isLoggedIn()) (async () => { for (const it of items) { try { await T.hide(it, false); } catch { break; } } })();
+}
+const syncHidden = () => T.isLoggedIn() && T.getHidden().then(keys => {
+  let n = 0; for (const k of keys) if (!hidden[k]) { hidden[k] = new Date().toISOString(); n++; }
+  if (n) { store.set('wl-hidden', hidden); recompute(); buildFacets(); render(); }
+}).catch(() => {});
 async function toggleTogether(btn) {
   if (!T.isLoggedIn()) return needLogin('salvare la lista «insieme»');
   const it = current.it, on = !isTogether(it.key); btn.disabled = true;
@@ -372,11 +396,12 @@ fetch('data/items.json').then(r => r.json()).then(d => {
   seen = Object.fromEntries(Object.entries(seen).filter(([k]) => keys.has(k))); // niente residui di titoli spariti dai dati
   added = Object.fromEntries(Object.entries(added).filter(([k]) => d.suggestions.some(i => i.key === k))); // se la build li ha messi in watchlist, sono confermati
   togetherOv = Object.fromEntries(Object.entries(togetherOv).filter(([k, v]) => v !== togetherBase.has(k)));
-  store.set('wl-seen', seen); store.set('wl-added', added); store.set('wl-together', togetherOv);
+  hidden = Object.fromEntries(Object.entries(hidden).filter(([k]) => d.suggestions.some(i => i.key === k))); // niente residui di titoli spariti dai suggeriti
+  store.set('wl-seen', seen); store.set('wl-added', added); store.set('wl-together', togetherOv); store.set('wl-hidden', hidden);
   $('#occ-short').textContent = `Sotto i ${d.cfg.occasions.short_runtime} min`;
   recompute(); buildFacets(); syncControls(); updateAccount();
-  T.finishLogin().then(user => { if (user !== null) { updateAccount(); toast(`Connesso a Trakt${user ? ` come ${user}` : ''}`); syncTogether(); } }).catch(e => { updateAccount(); toast(errMsg(e), 7000); });
-  syncTogether();
+  T.finishLogin().then(user => { if (user !== null) { updateAccount(); toast(`Connesso a Trakt${user ? ` come ${user}` : ''}`); syncTogether(); syncHidden(); } }).catch(e => { updateAccount(); toast(errMsg(e), 7000); });
+  syncTogether(); syncHidden();
   document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', String((t.id === 'tab-sg') === (tab === 'sg'))));
   render();
   $('#updated').textContent = `Aggiornato il ${new Date(d.generated_at).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })}.`;

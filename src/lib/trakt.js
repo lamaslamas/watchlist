@@ -123,15 +123,27 @@ async function readList(name) {
   } catch (e) { console.warn(`Lista Trakt "${name}" non letta: ${e.message}`); return null; }
 }
 
+/** Titoli nascosti dai suggerimenti ("non mi interessa"): chiavi "movie:123". Se Trakt non risponde, null (non blocca l'aggiornamento). */
+async function readHidden() {
+  try {
+    const out = [];
+    for (const type of ['movie', 'show']) for (const x of await getAll('/users/hidden/recommendations', { type })) {
+      const id = (x.movie ?? x.show)?.ids?.tmdb; if (id) out.push(`${type === 'movie' ? 'movie' : 'tv'}:${id}`);
+    }
+    return out;
+  } catch (e) { console.warn(`Titoli nascosti su Trakt non letti: ${e.message}`); return null; }
+}
+
 export async function readState({ togetherList } = {}) {
   // in sequenza: il limitatore di richieste è unico e le chiamate sono poche
   const rm = await getAll('/sync/ratings/movies'), rs = await getAll('/sync/ratings/shows');
   const wm = await getAll('/sync/watchlist/movies'), ws = await getAll('/sync/watchlist/shows');
   const vm = await getAll('/sync/watched/movies'), vs = await getAll('/sync/watched/shows');
   const together = togetherList ? await readList(togetherList) : null;
+  const hidden = await readHidden();
   return {
     fetched_at: new Date().toISOString(),
-    together,
+    together, hidden,
     ratings: [...rm.map(x => ids(x.movie, 'movie', { rating: x.rating, at: x.rated_at })), ...rs.map(x => ids(x.show, 'tv', { rating: x.rating, at: x.rated_at }))],
     watchlist: [...wm.map(x => ids(x.movie, 'movie', { at: x.listed_at })), ...ws.map(x => ids(x.show, 'tv', { at: x.listed_at }))],
     watched: [

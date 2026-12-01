@@ -150,3 +150,15 @@ export async function setTogether(name, it, on) {
   if (!id) return; // niente lista = niente da togliere
   check(await api('POST', `/users/me/lists/${id}/items${on ? '' : '/remove'}`, one(it)));
 }
+
+// ---- «Non mi interessa»: la sezione "recommendations" dei titoli nascosti di Trakt (nessun limite di liste) ----
+export const hide = (it, on = true) => api('POST', `/users/hidden/recommendations${on ? '' : '/remove'}`, one(it));
+/** Chiavi ("movie:123") dei titoli nascosti. */
+export async function getHidden() {
+  const out = [];
+  for (const type of ['movie', 'show'])
+    for (const x of (await api('GET', `/users/hidden/recommendations?type=${type}&limit=1000`)) ?? []) {
+      const id = (x.movie ?? x.show)?.ids?.tmdb; if (id) out.push(`${type === 'movie' ? 'movie' : 'tv'}:${id}`);
+    }
+  return out;
+}

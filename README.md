@@ -47,3 +47,7 @@ Dati e immagini: TMDB. Questo prodotto usa le API di TMDB ma non è approvato n�
 Il client ID (non segreto) viene incluso in `items.json` dalla build, che lo legge da `TRAKT_CLIENT_ID`.
 
 Con l'accesso: il voto (mezze stelle → 1-10) va a Trakt; per i film viene anche segnato come visto, per le serie solo il voto (gli episodi si segnano su Trakt). "Aggiungi alla watchlist" (dai suggeriti) e "Da vedere insieme" scrivono su Trakt. Senza accesso il voto resta in `localStorage` e ricalcola comunque il ranking; dopo il login il pannello Trakt offre di inviare i voti rimasti locali. L'aggiornamento notturno legge tutto da Trakt e conferma o corregge ciò che il browser ha mostrato.
+
+### «Non mi interessa»
+
+Nella scheda di un suggerito il pulsante «Non mi interessa» lo toglie subito dai suggeriti (in questo browser) e, se hai fatto l'accesso, lo nasconde anche su Trakt (sezione "recommendations" dei titoli nascosti): vale su ogni dispositivo e la build notturna non lo ripropone più. Sopra l'elenco compare «N nascosti: ripristina».
