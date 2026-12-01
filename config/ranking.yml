@@ -53,13 +53,20 @@ suggestions:
   director_min_vote_average: 6.8
   # Al massimo N suggeriti per regista (sennò la lista diventa la filmografia di tre registi)
   max_per_director: 3
+  # Novità: film/serie recenti e ben accolti nei generi con più peso nel tuo profilo (TMDB discover)
+  recent_years: 5             # uscite degli ultimi N anni
+  recent_min_vote_average: 7.2
+  recent_min_votes: 1500      # film (le serie usano min_vote_count_tv)
+  recent_pages: 2             # pagine da 20 risultati per ricerca (una per coppia di generi e tipo)
+  recent_slots: 20            # posti riservati alle novità tra i suggeriti (sennò vincono sempre i classici)
+  recent_top_genres: 3        # i generi con più peso (almeno 10 titoli votati)
   # Più seed indipendenti (titoli votati o registi) portano allo stesso titolo = segnale più forte
   support_bonus: 4            # punti per ogni seed in più oltre il primo
   support_bonus_max: 12
   similar_only_penalty: 4     # il solo "simili" di TMDB è la fonte più debole
   top_directors: 10          # altre opere dei registi con peso più alto
   # Per ogni seed: raccomandazioni e "simili" TMDB
-  sources: [recommendations, similar, top_director_filmography]
+  sources: [recommendations, similar, top_director_filmography, recent_discover]
 
 # Importazione e matching
 matching:

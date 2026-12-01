@@ -46,6 +46,22 @@ if (S.sources.includes('top_director_filmography')) {
       add('movie', r, { type: 'director', seed: names.get(id), my: e.best.my, bestTitle: e.best.t });
   });
 }
+if (S.sources.includes('recent_discover')) {
+  const gnames = new Map(); for (const r of rated) for (const g of r.d.genres) gnames.set(g.id, g.name);
+  const top = [...profile.table.genres].filter(([, e]) => e.n >= 10 && e.w > 0).sort((a, b) => b[1].w - a[1].w).slice(0, S.recent_top_genres);
+  // Coppie di generi (AND): un solo genere come "Dramma" è troppo largo e porta di tutto
+  const combos = top.flatMap((x, i) => top.slice(i + 1).map(y => [x, y]));
+  console.log('Novità nei generi:', combos.map(c => c.map(([id]) => gnames.get(id)).join(' + ')).join(', '));
+  const since = `${new Date().getFullYear() - S.recent_years}-01-01`;
+  for (const combo of combos) for (const media of ['movie', 'tv']) for (let page = 1; page <= S.recent_pages; page++) jobs.push(async () => {
+    const res = await tmdb(`/discover/${media}`, {
+      language: cfg.tmdb.language, page, sort_by: 'vote_average.desc', with_genres: combo.map(([id]) => id).join(','),
+      [media === 'movie' ? 'primary_release_date.gte' : 'first_air_date.gte']: since,
+      'vote_average.gte': S.recent_min_vote_average, 'vote_count.gte': media === 'tv' ? S.min_vote_count_tv : S.recent_min_votes,
+    });
+    for (const r of res?.results ?? []) add(media, r, { type: 'discover', seed: combo.map(([id]) => gnames.get(id)).join(' e '), my: 0, va: r.vote_average });
+  });
+}
 await pool(jobs, 6, j => j());
 
 const list = [...cands.values()];
