@@ -36,10 +36,11 @@ console.log(`Calcolo LOO per ${LAMBDAS.length * KS.length} combinazioni (lambda,
 const grid = [];
 for (const lambda of LAMBDAS) for (const k of KS) {
   const c = structuredClone(cfg); c.profile.lambda = lambda; c.profile.k = k;
+  c.affinity.weights = Object.fromEntries(TYPES.map(t => [t, 1])); // pesi unitari: così z = contributo e funziona anche con un peso a 0 nella config
   const Z = TYPES.map(() => new Float64Array(rated.length));
   rated.forEach((it, i) => {
     const sc = makeScorer(watchlist, buildProfile(rated, c, it.key), c)(it);
-    TYPES.forEach((t, j) => { Z[j][i] = sc.contrib[t] / c.affinity.weights[t]; });
+    TYPES.forEach((t, j) => { Z[j][i] = sc.contrib[t]; });
   });
   grid.push({ lambda, k, Z });
 }
@@ -84,7 +85,7 @@ const best = byTrain[0];
 const A = best;
 const B = byTrain.filter(r => r.m.train >= best.m.train - 0.01).sort((a, b) => b.m.top50 - a.m.top50)[0];
 const C = byTrain.find(r => r.wT >= 0.60);
-const baseline = results.find(r => r.weights === current.weights && r.lambda === 0.4 && r.k === 3);
+const baseline = results.find(r => r.weights === current.weights && r.lambda === cfg.profile.lambda && r.k === cfg.profile.k);
 
 // controllo del paese: se il suo contributo isolato è negativo in LOO, lo azzero (richiesta)
 function countryCorr(set) {
@@ -109,7 +110,7 @@ function applyTo(set) {
   const prof = buildProfile(rated, c), scorer = makeScorer(watchlist, prof, c);
   return watchlist.map(it => ({ it, s: scorer(it).score })).sort((a, b) => b.s - a.s);
 }
-const out = { baseline: baseline && { lambda: 0.4, k: 3, ...current, m: baseline.m } };
+const out = { baseline: baseline && { lambda: cfg.profile.lambda, k: cfg.profile.k, ...current, m: baseline.m } };
 const ranked = {};
 for (const [name, s] of Object.entries({ attuale: baseline, ...sets })) ranked[name] = applyTo(s);
 for (const [name, s] of Object.entries(sets)) out[name] = { lambda: s.lambda, k: s.k, steep: s.steep, wT: s.wT, weights: round(s.weights), m: s.m, countryCorr: +s.countryCorr.toFixed(3), countryZeroed: !!s.countryZeroed };
@@ -119,7 +120,7 @@ const f = x => x.toFixed(3);
 const lines = ['# Ricerca pesi (leave-one-out)\n', `Titoli votati: ${rated.length}. Base voto medio: ${baseTop.toFixed(2)}. Sets valutati: ${results.length}. Spearman train = 70% titoli (usato per scegliere), test = 30% mai usato.\n`,
   '| set | λ | k | peso T | ripidezza | Spearman tutti | train | test | voto medio top 50 |', '|---|---|---|---|---|---|---|---|---|'];
 const row = (n, s) => `| ${n} | ${s.lambda} | ${s.k} | ${s.wT} | ${s.steep} | ${f(s.m.spearman)} | ${f(s.m.train)} | ${f(s.m.test)} | ${s.m.top50.toFixed(2)} |`;
-lines.push(row('attuale', { ...baseline, lambda: 0.4, k: 3, wT: current.wT, steep: current.steep }), row('A (max Spearman)', A), row('B (max top 50)', B), row('C (T ≥ 0.60)', C));
+lines.push(row('attuale', { ...baseline, lambda: cfg.profile.lambda, k: cfg.profile.k, wT: current.wT, steep: current.steep }), row('A (max Spearman)', A), row('B (max top 50)', B), row('C (T ≥ 0.60)', C));
 lines.push('\n## Pesi delle componenti\n', '| set | ' + TYPES.join(' | ') + ' |', '|---|' + TYPES.map(() => '---').join('|') + '|');
 lines.push(`| attuale | ${TYPES.map(t => cfg.affinity.weights[t].toFixed(2)).join(' | ')} |`);
 for (const [n, s] of Object.entries(sets)) lines.push(`| ${n} | ${TYPES.map(t => s.weights[t].toFixed(2)).join(' | ')} |`);
