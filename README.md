@@ -51,3 +51,7 @@ Con l'accesso: il voto (mezze stelle → 1-10) va a Trakt; per i film viene anch
 ### «Non mi interessa»
 
 Nella scheda di un suggerito il pulsante «Non mi interessa» lo toglie subito dai suggeriti (in questo browser) e, se hai fatto l'accesso, lo nasconde anche su Trakt (sezione "recommendations" dei titoli nascosti): vale su ogni dispositivo e la build notturna non lo ripropone più. Sopra l'elenco compare «N nascosti: ripristina».
+
+### «Togli dalla watchlist»
+
+Nella scheda di un titolo della watchlist il pulsante «Togli dalla watchlist» lo rimuove da Trakt (serve l'accesso) e libera un posto: gli account gratuiti arrivano a 500 titoli. In Filtri → Ordina per → «Dal peggiore» (con la fascia «Rimandabile») i titoli meno adatti a te vengono per primi. I titoli «extra» del repo (`config/extra-watchlist.json`) non sono su Trakt: per quelli il sito avvisa e vanno tolti dal file. Un titolo tolto può tornare tra i suggeriti.

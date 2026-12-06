@@ -125,6 +125,11 @@ export const rate = (it, rating10, at) => api('POST', '/sync/ratings', one(it, {
 /** Segna un film come visto (Trakt lo toglie da solo dalla watchlist). Le serie non si segnano qui: andrebbero tutti gli episodi. */
 export const markWatched = (it, at) => (it.media === 'movie' ? api('POST', '/sync/history', one(it, { watched_at: at })).then(check) : Promise.resolve(null));
 export const removeFromWatchlist = it => api('POST', '/sync/watchlist/remove', one(it));
+/** Toglie dalla watchlist e dice se c'era davvero (un titolo "extra" del repo su Trakt non c'è). */
+export async function removeFromWatchlistChecked(it) {
+  const r = await api('POST', '/sync/watchlist/remove', one(it));
+  return { removed: ((r?.deleted?.movies ?? 0) + (r?.deleted?.shows ?? 0)) > 0 };
+}
 export async function addToWatchlist(it) {
   const r = check(await api('POST', '/sync/watchlist', one(it)));
   return { existed: ((r.existing?.movies ?? 0) + (r.existing?.shows ?? 0)) > 0 };
