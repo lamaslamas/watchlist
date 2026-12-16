@@ -15,6 +15,8 @@ if (!data || !rk) throw new Error('Esegui prima: npm run rank && npm run build')
 const R = computeAll(data); // stesso calcolo del sito
 const TYPE = { movie: 'movie', tv: 'series' };
 const IMG = 'https://image.tmdb.org/t/p/w500';
+// I nomi dei cataloghi portano il nome dell'addon: nella Home di Nuvio/Stremio le righe di addon diversi si confondono
+const PREFIX = 'Cosa guardiamo?';
 const bandName = i => cfg.bands[i].name;
 const stars = v => String(v / 2).replace('.', ',');
 const skipped = { noImdb: 0 };
@@ -75,7 +77,7 @@ for (const [type, cats] of Object.entries(catalogs)) {
   for (const [id, c] of Object.entries(cats)) {
     const metas = dedupe(c.metas.map(meta));
     writeJson(p('docs', 'catalog', type, `${id}.json`), { metas }, false);
-    manifestCatalogs.push({ type, id, name: c.name });
+    manifestCatalogs.push({ type, id, name: `${PREFIX} · ${c.name}` });
     counts.push([`${type}/${id}`, metas.length]);
   }
 }
@@ -83,7 +85,7 @@ const day = new Date().toISOString().slice(0, 10).replace(/-/g, '');
 const manifest = {
   id: 'io.github.lamaslamas.watchlist',
   version: `1.${day}.0`, // semver crescente a ogni build: i client ricaricano i cataloghi
-  name: 'Cosa guardiamo?',
+  name: PREFIX,
   description: 'I film e le serie che voglio vedere, ordinati in base ai miei gusti. Solo cataloghi.',
   resources: ['catalog'],
   types: ['movie', 'series'],
